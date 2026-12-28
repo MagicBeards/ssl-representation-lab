@@ -7,6 +7,7 @@ import torch
 from torch.utils.data import DataLoader
 
 import assets
+from .audit import require_clean_cf, summarize_cf
 from .protocol import DATA, ROOT, load, require
 
 
@@ -38,18 +39,22 @@ def verify_index(ds, index, expected):
     for split in assets.SPLITS:
         rows = splits[split]
         count = n * (8 if split == "train" else 1)
-        require(Counter(r[1] for r in rows) == {i: count for i in range(classes)},
+        require(Counter(r[1] for r in rows) == dict.fromkeys(range(classes), count),
                 f"{ds}: incorrect {split} label counts")
         keys = [r[0] for r in rows]
         require(keys == sorted(keys) and len(set(keys)) == len(keys) and not seen.intersection(keys),
                 "unordered, duplicate or cross-split IDs")
         seen.update(keys)
+    if ds == "im":
+        # im-mini-v1 selects unique file contents globally, before stratification.
+        contents = {row[2] for rows in splits.values() for row in rows}
+        require(len(contents) == len(seen), "repeated ImageNet file content, review the subset")
     digest = assets.digest(assets.encode(index))
     require(expected == {"split_sha256": digest, "n_val": len(splits["val"])},
             "index differs from the reviewed split")
 
 
-def load_inputs(ds, private, lock):
+def load_inputs(ds, private, lock, *, preview=False):
     """build_dataset rescans and hashes the actual files. Reuse that scan across views."""
     index_path = private / f"{ds}.json"
     index = load(index_path)
@@ -57,6 +62,12 @@ def load_inputs(ds, private, lock):
     require(index_path.read_bytes() == assets.encode(index), "rebuild the canonical index via assets.py")
     cfg = local_config(private, lock)
     train = assets.build_dataset(ds, "train", "train", cfg)
+    if ds == "cf":
+        report = summarize_cf(index, train.buffers)
+        if preview:
+            print("CIFAR preview only. Cross-split RGB groups:", report["pixels"]["across"])
+        else:
+            require_clean_cf(report)
 
     def view(split, kind):
         return assets.Samples(cfg["roots"][ds], index, split, kind, train.buffers)
@@ -68,7 +79,7 @@ def load_inputs(ds, private, lock):
 def preview_config(ds, source):
     """Pin the real preflight to 08's published inputs, without manufacturing a lock."""
     sources = load(ROOT / "config/sources.json")
-    digest = sources[ds]["split_sha256"]
+    digest = sources[ds]["split_sha256"] or sources[ds].get("preview_sha256")
     require(digest, f"{ds}: no reviewed split (#13)")
     if source != "random":
         require(sources[source]["sha256"] and sources[source]["review"],

@@ -74,6 +74,12 @@ def versions():
             require(actual.split("+")[0] == version, f"{line} required, found {actual}")
 
 
+def check_node():
+    # Fail before starting a long training job if the final validator cannot run.
+    version = subprocess.check_output(["node", "--version"], text=True).strip()
+    require(int(version.removeprefix("v").split(".")[0]) >= 22, "Node.js 22+ required")
+
+
 def archives(destination=None):
     """Hash deterministic, uncompressed USTAR files. No self-referential lock or Git metadata."""
     core = {"train.py", "requirements.txt", "assets.py", "analysis.py", "hypotheses.md",
@@ -104,18 +110,17 @@ def archives(destination=None):
 
 
 def source_gaps(sources):
-    missing = []
-    for d in DATA:
-        if not re.fullmatch("[0-9a-f]{64}", sources[d].get("split_sha256") or ""):
-            missing.append(f"{d} verified split")
+    missing = [f"{d} verified split" for d in DATA
+               if not re.fullmatch("[0-9a-f]{64}", sources[d].get("split_sha256") or "")]
     for w in WEIGHTS:
         item = sources[w]
         if not (item.get("source") and item.get("revision") and
                 re.fullmatch("[0-9a-f]{64}", item.get("sha256") or "")):
             missing.append(f"{w} checkpoint and revision")
-    for k in ("mae", "im", "simclr"):
+    for k in ("cf", "mae", "im", "simclr"):
         link = sources[k].get("review") or ""
-        if not link.startswith(("https://huggingface.co/", f"https://github.com/{UPSTREAM}/")):
+        group = f"https://github.com/{UPSTREAM}/"
+        if not (link.startswith(group) or (k in WEIGHTS and link.startswith("https://huggingface.co/"))):
             missing.append(f"{k} public review")
     return missing
 
@@ -123,7 +128,7 @@ def source_gaps(sources):
 def expected_lock(destination=None):
     sources = load(ROOT / "config/sources.json")
     missing = source_gaps(sources)
-    require(not missing, "release blocked (#13): " + ", ".join(missing))
+    require(not missing, "release blocked (#13, #15): " + ", ".join(missing))
     cfg = settings()
     require((cfg["protocol"], cfg["seed"]) == ("pr1-v1", 42), "unexpected protocol or seed")
     return dict(protocol=cfg["protocol"], seed=cfg["seed"], **archives(destination),
@@ -140,7 +145,7 @@ def git(*args):
 def published_lock():
     """A local candidate alone must never unlock training."""
     path = ROOT / "lock.json"
-    require(path.is_file(), "no official lock.json on main. See #13, use smoke or preflight")
+    require(path.is_file(), "no official lock.json on main. See #13 and #15, use smoke or preflight")
     lock = load(path)
     require(lock == expected_lock(), "local code, formula or resource registry differs from lock")
     for remote in git("remote").splitlines():

@@ -85,6 +85,7 @@ def execute(job, run_id, data, backbone):
     else:
         require(not any(run.iterdir()), "unidentified run directory")
         dump(marker, binding)
+    resumed = (run / "last.pt").exists()
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     start = time.perf_counter()
@@ -140,6 +141,8 @@ def execute(job, run_id, data, backbone):
                 if not within:
                     print("H2 outside tolerance: inspect and repeat independently before interpretation")
         meta["validation_top1"] = top1
+        meta["last_train_top1"] = history[-1]["train_top1"]
+        meta["last_train_loss"] = history[-1]["train_loss"]
         meta["final_test"] = final_test(model, data, run, cfg, device, job.workers)
         meta["n_test"] = len(data.test)
     save_npz(run / "features.npz", **main)
@@ -152,9 +155,11 @@ def execute(job, run_id, data, backbone):
     np.save(run / "feature_mean.npy", main["features"].mean(0), allow_pickle=False)
     meta["training_seconds"] = sum(entry["seconds"] for entry in history)
     meta["session_seconds"] = time.perf_counter() - start
-    meta["peak_cuda_bytes"] = (max([peak(device)] + [r["peak_cuda_bytes"] for r in history])
-                               if device.type == "cuda" else None)
-    meta["resumed"] = (run / "resumed.json").exists()
+    meta["peak_cuda_bytes"] = peak(device)
+    if device.type == "cuda" and history:
+        prior = [max(row["peak_cuda_bytes"], row["preparation_peak_bytes"]) for row in history]
+        meta["peak_cuda_bytes"] = max(peak(device), max(prior))
+    meta["resumed"] = resumed
     dump(run / "run.json", meta)
     files = {p.name: assets.file_hash(p) for p in run.iterdir() if p.is_file()
              and p.name != "complete.json" and p.suffix != ".tmp"}
@@ -175,8 +180,6 @@ def run_packet(job, resume=False):
             if (run / "complete.json").exists():
                 verify_completed(job, run_id)
                 continue
-            if (run / "last.pt").exists():
-                dump(run / "resumed.json", True)
             print("Starting", run_id, "(SYNTHETIC)" if job.synthetic else "", flush=True)
             if job.synthetic:
                 backbone = tiny_backbone(source)

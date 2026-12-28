@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from training.protocol import (ROOT, archives, load, plan, published_lock, require,
+from training.protocol import (ROOT, archives, check_node, load, plan, published_lock, require,
                                settings, source_gaps, versions)
 
 
@@ -44,7 +44,10 @@ def main(argv=None):
     if args.action == "list":
         for name, entry in plan().items():
             print(name, entry["owner"], *entry["runs"])
-        print("Pending reviews:", source_gaps(load(ROOT / "config/sources.json")) or "none")
+        sources = load(ROOT / "config/sources.json")
+        print("Pending reviews:", source_gaps(sources) or "none")
+        if not sources["cf"].get("review"):
+            print("CIFAR split not released. Run audit-cf and compare with 08. See #15.")
         return
     if args.action == "digests":
         print(archives())
@@ -64,6 +67,8 @@ def main(argv=None):
         from training.protocol import expected_lock
         expected_lock()
     versions()
+    if args.action in ("smoke", "candidate", "run", "export"):
+        check_node()
     os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
     from training.model import configure_device
     device = configure_device(args.device)

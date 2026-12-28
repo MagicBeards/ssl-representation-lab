@@ -13,6 +13,25 @@ from .protocol import PAIRED, ROOT, dump, fingerprint, load, require
 from .runner import verify_completed
 
 
+def learning_curve(run):
+    """A local training diagnostic for 11. The public contract permits CSV only for curves."""
+    import matplotlib.pyplot as plt
+
+    rows = load(run / "history.json")
+    fig, ax = plt.subplots(figsize=(6, 3.4), layout="constrained")
+    for key, label, color in (("train_top1", "Train", "#126977"), ("val_top1", "Validation", "#aa4927")):
+        ax.plot([r["epoch"] for r in rows], [r[key] for r in rows], color=color,
+                marker="o", markersize=3, label=label)
+    prefix = "Synthetic check | " if load(run / "run.json")["synthetic"] else ""
+    ticks = sorted({1, len(rows), *range(5, len(rows)+1, 5)})
+    ax.set(xlabel="Epoch", ylabel="Top-1 accuracy", title=prefix + run.name,
+           xticks=ticks, xlim=(0.75, len(rows)+0.25), ylim=(0, 1.03))
+    ax.grid(axis="y", alpha=0.2)
+    ax.legend()
+    fig.savefig(run / "analysis_private" / "curve.png", dpi=160)
+    plt.close(fig)
+
+
 def analyze_run(job, run_id, stage):
     run = job.folder / run_id
     meta = verify_completed(job, run_id)
@@ -40,6 +59,7 @@ def analyze_run(job, run_id, stage):
             "09 metric keys differ from the packet template")
     if method != "raw":
         require(metrics["top1"] == meta["validation_top1"], "validation and curve disagree")
+        learning_curve(run)
     if method == "lp":
         require(abs(1 - metrics["paired_cos"] - meta["lp_check"]["drift"]) <= 1e-12,
                 "inconsistent LP drift calculation")

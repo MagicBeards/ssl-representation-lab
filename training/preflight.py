@@ -1,14 +1,18 @@
 """Non-training checks with local reviewed inputs, plus a synthetic device test."""
 import copy
+import tempfile
+from pathlib import Path
 
+import numpy as np
 import torch
 from torch.nn import functional as F
 
+import analysis
 import assets
-from .audit import audit_cf
+from .engine import save_npz
 from .inputs import load_inputs, local_config, preview_config
 from .model import Model
-from .protocol import ROOT, expected_lock, load, plan, require, resources, settings
+from .protocol import expected_lock, plan, require, resources, settings
 
 
 def check_batch(backbone, images, classes, methods, cfg, device, exercise=False):
@@ -20,8 +24,8 @@ def check_batch(backbone, images, classes, methods, cfg, device, exercise=False)
         with torch.no_grad():
             first = model.encode(images)
             again = model.encode(images)
-            require(torch.isfinite(first).all() and torch.equal(first, again),
-                    "nonfinite or irreproducible CLS")
+            require(torch.isfinite(first).all() and torch.equal(first, again)
+                    and torch.all(first.norm(dim=1) > 0), "invalid or irreproducible CLS")
             if baseline is None:
                 baseline = first
             require(torch.equal(first, baseline), "initial adapter changed the original features")
@@ -41,6 +45,18 @@ def check_batch(backbone, images, classes, methods, cfg, device, exercise=False)
             del opt, inputs
         print(method, tuple(first.shape), model.counts, model.lora or "", flush=True)
         del model
+    return baseline.cpu().numpy()
+
+
+def check_feature_io(private, rows, features):
+    """Exercise the real writer and 09's sorted reader on one validation batch."""
+    ids = np.array([row[0] for row in rows], dtype=str)
+    labels = np.array([row[1] for row in rows], dtype=np.int64)
+    with tempfile.TemporaryDirectory(prefix="preflight-", dir=private) as tmp:
+        save_npz(Path(tmp) / "features.npz", ids=ids, labels=labels, features=features)
+        saved_ids, saved_features, saved_labels = analysis.load_features(tmp)
+        require(np.array_equal(saved_ids, ids) and np.array_equal(saved_labels, labels)
+                and np.array_equal(saved_features, features), "validation feature export mismatch")
 
 
 def device_check(device):
@@ -55,7 +71,7 @@ def check_inputs(packet, private, device, lock=None):
     cfg = settings()
     for ds, source in resources(packet):
         inputs = lock if lock is not None else preview_config(ds, source)
-        data = load_inputs(ds, private, inputs)
+        data = load_inputs(ds, private, inputs, preview=lock is None)
         backbone = assets.load_backbone(source, local_config(private, inputs))
         batch = []
         # No held-out test images, no optimizer. Check deterministic views by ID.
@@ -70,7 +86,9 @@ def check_inputs(packet, private, device, lock=None):
             batch.append(x)
         require(not torch.equal(batch[1], batch[2]), "identical augmentation batches")
         methods = ("random",) if source == "random" else ("raw", "lp", "r8", "r16")
-        check_batch(backbone, batch[0].to(device), data.classes, methods, cfg, device)
+        features = check_batch(backbone, batch[0].to(device), data.classes, methods, cfg, device)
+        check_feature_io(private, data.val.rows[:len(features)], features)
+        print("Validation feature round trip passed. Temporary batch discarded.")
         print(ds, source, "train/val/test", len(data.train), len(data.val), len(data.test),
               inputs["datasets"][ds]["split_sha256"], flush=True)
         del data, backbone
@@ -80,11 +98,6 @@ def candidate(private, device):
     from .protocol import dump
     folder = private / "candidate"
     lock = expected_lock()
-    audit = audit_cf(private)
-    if audit["pixels"]["across"]:
-        review = load(ROOT / "config/sources.json")["cf"].get("overlap_review")
-        require(review and review.startswith("https://github.com/Truman-min-show/ssl-representation-lab/"),
-                "CIFAR pixel overlap: review the split before freezing")
     for name in plan():
         check_inputs(name, private, device, lock)
     require(lock == expected_lock(folder), "sources changed during review")

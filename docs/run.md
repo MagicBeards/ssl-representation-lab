@@ -20,7 +20,7 @@ python train.py smoke --packet-id cf_mae
 | `python train.py list` | 按 [packets.json](../packets.json) 核对 5 包 18 行，打印编号、顺序与未核实资源。只需标准库。 |
 | `python train.py smoke` | 32×32 合成输入、单层小型 ViT、768 维 CLS，每个训练设置只跑 1 轮。用真实优化、09 的分析与绘图、Node 单包和五包汇总检查 18 行与 4 个秩差。加 `--packet-id` 时只检查一包。临时文件自动清理。 |
 | `python train.py device --device cuda` | 用随机初始化的完整 ViT-B/16、两张合成图验证 224×224 前向、重复推理、LP、两秩 LoRA 和全参更新。训练模式各走一个优化步，不访问真实数据。 |
-| `python train.py preflight --packet-id cf_mae --device cuda` | 重新扫描真实输入和索引，用 08 加载正式候选骨干，检查整图与两视图、首批验证 CLS、初始 LoRA 恒等性与参数数目。没有优化步骤，不产生正式指标。 |
+| `python train.py preflight --packet-id cf_mae --device cuda` | 重新扫描真实输入和索引，用 08 加载候选骨干，检查整图与两视图、首批验证 CLS、初始 LoRA 恒等性与参数数目。在本地私有目录临时导出首批 NPZ，用 09 的读取器核对 ID、标签与全部向量后清理。没有优化步骤，不产生正式指标。 |
 
 第一次 UMAP 会编译数值内核。单个小批次成功不能保证长时间训练的显存、磁盘和总耗时满足要求。默认 `--workers 0`，尤其在 Windows 上可避免多个进程复制整份 CIFAR 缓冲区。CPU 线程过多时可在启动前限制 OMP、MKL 和 OpenBLAS 线程数。
 
@@ -30,11 +30,13 @@ python train.py smoke --packet-id cf_mae
 
 | 需要的包 | 本地准备与核对 |
 |---|---|
-| `cf_mae`、`cf_simclr`、`random` | 从 [CIFAR 官方页](https://www.cs.toronto.edu/~kriz/cifar.html) 取 **CIFAR-100 binary** 为 `private/cf.tar.gz`。运行 `python assets.py cf private/cf.tar.gz` 和 `python train.py audit-cf`。索引为 `private/cf.json`。合并官方两区后重划，当前像素级重复尚待讨论。 |
+| `cf_mae`、`cf_simclr`、`random` | 从 [CIFAR 官方页](https://www.cs.toronto.edu/~kriz/cifar.html) 取 **CIFAR-100 binary** 为 `private/cf.tar.gz`。运行 `python assets.py cf private/cf.tar.gz` 和 `python train.py audit-cf`。索引为 `private/cf.json`。合并官方两区后重划。旧划分仅限预检，等待 08 统一修订。 |
 | `im_mae`、`im_simclr`、`random` | 按 08 的说明从获准 ILSVRC2012 训练集抽取千类子集，或采用组内确认的课程指定版本。用 `python assets.py im private/im` 生成 `private/im.json`。不可替换为百类 miniImageNet。实测摘要待复核。 |
 | `cf_mae`、`im_mae` | 将 [timm/vit_base_patch16_224.mae 固定版本](https://huggingface.co/timm/vit_base_patch16_224.mae/blob/9085cfddecbe125d73b95d25b7d4eb4832f216fa/model.safetensors) 的编码器存为 `private/mae.safetensors`，遵守模型卡使用条件。 |
 | `cf_simclr`、`im_simclr` | 同源 HF/timm 标识或作者直链获准结论、加载器和实际文件名均待确认。当前 08 的正式入口拒绝 SimCLR。不得给外部文件改名冒充。 |
 | `random` | 需要两份数据，无需下载预训练权重。从随机状态开始监督训练。 |
+
+按 [#15 的评审意见](https://github.com/Truman-min-show/ssl-representation-lab/pull/15#issuecomment-8161053681)，02、07、10 请勿各自调整划分。08、03 在同版代码上分别从原始压缩包重建索引，比较 `audit-cf` 输出。须有 60,000 个不同 ID、100 类，`per_class` 的训练、验证、测试数依次为 480、60、60。`pixels.across` 和 `train_only_feasibility.same_label_exchanges` 都应为 0，前者检查跨集重复，后者检查是否仍有重复组成员留在验证集或测试集。两边 `split_sha256` 一致后，08 更新来源说明，03 更新来源登记。只在 GitHub 记录摘要和计数。
 
 ## 按包运行
 
@@ -49,6 +51,13 @@ python train.py smoke --packet-id cf_mae
 | 10 | `python train.py run --packet-id random --operator 10 --device cuda` | im_random、cf_random |
 
 `--operator` 填实际执行者的两位编号。初次运行不带 `--resume`。中断后在同一环境、设备和输入上给原命令加 `--resume`。程序跳过已核验的完成项，从最近一次完整保存的轮次继续，中途未完成的轮次重算。只重建图表、JSON 和交接目录时把 `run` 换成 `export`，保留包、执行者、设备与本地目录参数。现有公开文件有差异时停止，先核对差异并自行保留旧版，避免覆盖。
+
+以 02 为例，下面两条命令分别用于中断恢复和已完成包的重新导出。按情况选用，正常跑完会自动导出。
+
+```sh
+python train.py run --packet-id cf_mae --operator 02 --device cuda --resume
+python train.py export --packet-id cf_mae --operator 02 --device cuda
+```
 
 ## 方法和输出
 
@@ -65,13 +74,16 @@ python train.py smoke --packet-id cf_mae
 
 - [01 的预设判据](../hypotheses.md)使用整份验证集。raw 的 `run.json.calibration` 记录 `d0`、`n0` 和 `epsilon_D`、`epsilon_N`，分别取 10⁻⁶ 与两倍对应误差中的较大值。LP 的 `lp_check` 独立记录漂移和平均范数相对差。越界时先排查并复测，交由 01 判定。分类测试只在选模后执行，独立存于 `test.json` 和 `run.json` 的 `final_test`，不回填验证主表。
 - [09 的分析接口](metrics.md)读取每组的 `features.npz`、`view1.npz`、`view2.npz`，训练组再读 `predictions.npz`，LP 再读不含偏置的 `head.npy`。定量指标用全量验证集。绘图在每个类别内按 `SHA256("plot/42/" + ID)` 排序，摘要相同时按 ID 排序。cf 每类取 20 张，im 每类取 2 张，均为 2,000 张，跨方法共用 ID 和配色。t-SNE perplexity 30，UMAP 邻居数 15、最小距离 0.1。不同嵌入的平面坐标不可直接相减。
-- 本地 `private/runs/<锁摘要前16位>/<包名>/` 保留原始数组、预测、训练历史、最后轮次和分析文件。`retained.json` 将每行归档号映射到运行目录。配对余弦矩阵、完整诊断图和 ID 顺序保存在 `analysis_private/`。随机基线需为全模型和优化器的原子替换预留额外空间。每个万样本配对矩阵约占 381 MiB。
+- 本地 `private/runs/<锁摘要前16位>/<包名>/` 下的 `retained.json` 将每行归档号映射到运行目录。目录内保存特征、预测、末轮可训练参数与优化器状态 `last.pt`、逐轮 `history.json`。恢复 LP 和 LoRA 时还要载入相同的冻结骨干。`training_seconds` 累加训练及逐轮验证耗时，`session_seconds` 只统计本次执行该行的用时，均不含后续绘图。CUDA 峰值按轮重置，`run.json` 记录准备、训练和评估期间的最高分配字节数。
+- 各行的 `analysis_private/` 保存诊断图，训练组另有训练与验证 Top-1 曲线 `curve.png`，配对组还保留余弦矩阵与 ID 顺序。每个万样本配对矩阵约占 381 MiB。随机基线需为全模型和优化器的原子替换预留额外空间。
 - 通过单包检查后，公开候选只有 `inbox/<包名>.json`、`evidence/<包名>/<运行编号>/` 的指定小表、`run.json` 与两张嵌入图。执行者自行核对图表、校准值和训练日志，补 `findings/XX.md` 的 100～200 字解读，再跑 `node merge.mjs --only cf_mae`（替换包名）和 `node check.mjs`。按[提交说明](github.md)将三部分一起发 PR。结构检查无法证明实验来源。
 
 ## 03 如何准备发布
 
 `python train.py digests` 只计算两个摘要。`training/protocol.py` 以 UTF-8 源文件字节为基础，将 CRLF 统一成 LF，按相对路径排序，以固定元数据写入无压缩 USTAR。`formula.tar` 包含训练、配置、数据模型、分析绘图、依赖、假设、协议、包与模板、合表程序。`release.tar` 另含回收检查和测试。`lock.json`、运行文档、进度、个人短稿和结果均不参与，避免自引用及其他组提交改变锁。
 
-先复核两个数据摘要和两份权重的来源、版本、使用条件及加载结果。08 需要完成认可的 SimCLR 加载支持，03 再更新 [来源登记](../config/sources.json) 和路径。如果只有直链，应先在小组 GitHub 记录课程方认可结论。检查当前 CIFAR 像素交叉的处理决定。所有条件满足后，`python train.py candidate --device cuda` 才会逐包检查输入并在 `private/candidate/` 写出两个归档与候选锁。复核归档和代码提交号，把正式源提交号补到本文，再以 PR 交 `lock.json`。训练端验证本地摘要、组内主分支锁和实际使用文件。更改算法、数据、配置或权重必须重新核对版本和已收结果。
+先复核两个数据摘要和两份权重的来源、版本、使用条件及加载结果。08 需要完成认可的 SimCLR 加载支持，03 再更新[来源登记](../config/sources.json)和路径。如果只有直链，应先在小组 GitHub 记录课程方认可结论。CIFAR 的 `preview_sha256` 只供输入预检，正式索引与复核链接留空直至两边核对通过。候选和正式运行都会重查实际 RGB 字节，评审链接不能放行跨集重复。
+
+所有条件满足后，`python train.py candidate --device cuda` 才会逐包检查输入并在 `private/candidate/` 写出两个归档与候选锁。复核归档和代码提交号，把正式源提交号补到本文，再以 PR 交 `lock.json`。训练端验证本地摘要、组内主分支锁和实际使用文件。更改算法、数据、配置或权重必须重新核对版本和已收结果。
 
 维护者可运行 `python -m unittest discover -s tests/03 -v`、`python -m unittest discover -s tests/08 -v`、`python -m unittest discover -s tests/09 -v`、`node --test tests/aggregate.test.mjs` 和 `node check.mjs`。08 的本地额外测试开关见[来源说明](sources.md)。
