@@ -142,14 +142,18 @@ def fit(model, data, run, binding, cfg, device, workers):
         cached = cached_features(run / "train_cache.npz", binding, model, train, device, cfg, workers)
         train = TensorDataset(torch.from_numpy(cached["features"]), torch.from_numpy(cached["labels"]))
         val = extract(model, data.val, device, cfg, workers)
+    # Keep setup peaks (notably the LP feature cache) separate from per-epoch peaks.
+    preparation_peak = peak(device)
     for epoch in range(len(history)+1, epochs+1):
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(device)
         start = time.perf_counter()
         record = train_epoch(model, train, optimizer, epoch, cfg, device, workers)
         current = val if val is not None else extract(model, data.val, device, cfg, workers)
         pred = predict(model, current, device, cfg)
         acc = float((current["labels"] == pred["probabilities"].argmax(1)).mean())
         record.update(epoch=epoch, val_top1=acc, seconds=time.perf_counter() - start,
-                      peak_cuda_bytes=peak(device))
+                      peak_cuda_bytes=peak(device), preparation_peak_bytes=preparation_peak)
         history.append(record)
         save_state(last, binding, model, optimizer, history)
         print(f"{run.name} {epoch}/{epochs} train={record['train_top1']:.4f} val={acc:.4f}",

@@ -11,14 +11,14 @@ from unittest.mock import patch
 
 import train
 from training import protocol as p
-from training.audit import overlaps
+from training.audit import overlaps, require_clean_cf, swap_budget
 
 
 class ProtocolTests(unittest.TestCase):
     def test_five_packets_and_eighteen_runs(self):
         table = p.plan()
         self.assertEqual(len(table), 5)
-        self.assertEqual(len(set(r for entry in table.values() for r in entry["runs"])), 18)
+        self.assertEqual(len({r for entry in table.values() for r in entry["runs"]}), 18)
         for packet, entry in table.items():
             args = train.parse(["run", "--packet_id", packet, "--operator", entry["owner"]])
             self.assertEqual(args.packet_id, packet)
@@ -76,9 +76,9 @@ class ProtocolTests(unittest.TestCase):
             p.dump(Path(folder) / "lock.json", lock)
             origin = ["upstream", "https://github.com/" + p.UPSTREAM + ".git"]
             with patch.object(p, "expected_lock", return_value=lock):
-                with patch.object(p, "git", side_effect=origin + [json.dumps(lock), "abc"]):
+                with patch.object(p, "git", side_effect=[*origin, json.dumps(lock), "abc"]):
                     self.assertEqual(p.published_lock(), (lock, "abc"))
-                with patch.object(p, "git", side_effect=origin + ["{}"]):
+                with patch.object(p, "git", side_effect=[*origin, "{}"]):
                     with self.assertRaisesRegex(ValueError, "differs from upstream"):
                         p.published_lock()
                 p.dump(Path(folder) / "lock.json", {"version": 2})
@@ -93,6 +93,26 @@ class ProtocolTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "im verified split.*simclr"):
                 p.expected_lock()
 
+    def test_preview_digest_cannot_be_used_for_release(self):
+        sources = p.load(p.ROOT / "config/sources.json")
+        sources["cf"] = {"preview_sha256": "a"*64, "split_sha256": None,
+                         "review": f"https://github.com/{p.UPSTREAM}/pull/15"}
+        self.assertIn("cf verified split", p.source_gaps(sources))
+        sources["cf"].update(split_sha256="b"*64, review=None)
+        self.assertIn("cf public review", p.source_gaps(sources))
+
+    def test_cifar_duplicate_groups_must_be_training_only(self):
+        for parts in (("train", "val"), ("val", "test"), ("train", "test"),
+                      ("val", "val"), ("test", "test"), ("train", "train")):
+            groups = {"dup": [(parts[0], 0), (parts[1], 1)]}
+            report = {"pixels": overlaps(groups), "train_only_feasibility": swap_budget(groups)}
+            with self.subTest(parts=parts):
+                if parts == ("train", "train"):
+                    require_clean_cf(report)
+                else:
+                    with self.assertRaisesRegex(ValueError, "#15"):
+                        require_clean_cf(report)
+
     def test_pixel_groups_not_number_of_pairs(self):
         stats = overlaps({"x": [("train", 0), ("val", 0), ("val", 1)],
                           "y": [("train", 0), ("train", 0)], "z": [("test", 1)]})
@@ -101,3 +121,16 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(stats["across"], 1)
         self.assertEqual(stats["across_conflicting"], 1)
         self.assertEqual(stats["split_pairs"], {"train/val": 1})
+
+    def test_exchange_requires_train_singletons_of_matching_labels(self):
+        groups = {"dup": [("val", 1), ("test", 0)], "a": [("train", 0)], "b": [("train", 0)]}
+        self.assertEqual(swap_budget(groups), {"same_label_exchanges": 2, "enough_singletons": False})
+        groups["c"] = [("train", 1)]
+        self.assertTrue(swap_budget(groups)["enough_singletons"])
+
+    def test_node_checked_before_training(self):
+        with patch.object(p.subprocess, "check_output", return_value="v20.10.0"):
+            with self.assertRaisesRegex(ValueError, "22"):
+                p.check_node()
+        with patch.object(p.subprocess, "check_output", return_value="v22.0.0"):
+            p.check_node()

@@ -1,8 +1,9 @@
 {
   "cf": {
     "source": "https://www.cs.toronto.edu/~kriz/cifar.html",
-    "overlap_review": null,
-    "split_sha256": "113f8611f5818fca8ff8ae90e6ac74192458679ca999795a6e8a0fd2a43d1aea"
+    "preview_sha256": "113f8611f5818fca8ff8ae90e6ac74192458679ca999795a6e8a0fd2a43d1aea",
+    "split_sha256": null,
+    "review": null
   },
   "im": {
     "source": "ILSVRC2012 train / im-mini-v1",
