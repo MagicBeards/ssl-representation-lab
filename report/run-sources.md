@@ -1,13 +1,13 @@
 # 11 · 运行与证据来源表
 
-已入库证据以 `main` 的 `987b954` 为基准。排队和训练进度取自 Issue #13 的公开登记，随交接变动。已合入的阶段复核可以引用，只有状态登记的指标待结果 PR 核对。独立结果与复核共用同一运行编号，汇总时只计一次。[实验协调表](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8174194735) · [运行清单](../packets.json)
+ImageNet-mini 沿用已入库的独立实验。CIFAR-100 的 [01 接手记录](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8184882619)覆盖 02 和 07 两包的八项计算。排队和训练进度取自 Issue #13 的公开登记，随交接变动。已合入的阶段复核可以引用，只有状态登记的指标待结果 PR 核对。独立结果与复核共用同一运行编号，汇总时只计一次。[实验协调表](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8174194735) · [运行清单](../packets.json)
 
 | 运行编号 | 主责 | 已知执行者 | 划分与实际配置 | 证据及可比范围 |
 | --- | --- | --- | --- | --- |
-| `cf_mae_raw` | 02 | 01 执行阶段复核 | 修订 `cf`，FP32 冻结推理 | [#23](https://github.com/Truman-min-show/ssl-representation-lab/pull/23)，可与同次 SimCLR raw 比较 |
-| `cf_mae_lp` | 02 | 待确认 | 实际划分与配置待核 | 待 #13 登记及结果 PR |
-| `cf_mae_r8` | 02 | 待确认 | 实际划分与配置待核 | 待 #13 登记及结果 PR |
-| `cf_mae_r16` | 02 | 待确认 | 实际划分与配置待核 | 待 #13 登记及结果 PR |
+| `cf_mae_raw` | 02 | 01 复核并执行包内提取 | 修订 `cf`，FP32 冻结推理 | [#23](https://github.com/Truman-min-show/ssl-representation-lab/pull/23)，可与同次 SimCLR raw 比较 |
+| `cf_mae_lp` | 02 | 01 | 修订 `cf`，`770b6f3`，FP32，仅分类头 | [末轮复核](../audit/cf-lp.json)，与本包 raw 对照 |
+| `cf_mae_r8` | 02 | 01 | 修订 `cf`，`770b6f3`，FP32，联合 QKV 秩 8 | 已启动，等待末轮核验 |
+| `cf_mae_r16` | 02 | 01 | 修订 `cf`，`770b6f3`，FP32，联合 QKV 秩 16 | 01 负责，待启动 |
 | `im_simclr_raw` | 04 | 04 独立实验，01 复核 | `im04`，FP32 冻结推理 | [#20](https://github.com/Truman-min-show/ssl-representation-lab/pull/20) 的包内参照。跨检查点比较采用 [#21](https://github.com/Truman-min-show/ssl-representation-lab/pull/21) 复核数值 |
 | `im_simclr_lp` | 04 | 04 | `im04`，FP32，仅分类头 | [#20](https://github.com/Truman-min-show/ssl-representation-lab/pull/20)，包内 H2 校验 |
 | `im_simclr_r8` | 04 | 04 | `im04`，Q、V 独立注入，FP16 混合精度 | [#20](https://github.com/Truman-min-show/ssl-representation-lab/pull/20)，与同包 raw、LP 和 R16 对照 |
@@ -16,13 +16,13 @@
 | `im_mae_lp` | 06 | 01 代跑 | `im04`，`b561d96`，FP32，仅分类头 | [#24](https://github.com/Truman-min-show/ssl-representation-lab/pull/24)，包内 H2 校验 |
 | `im_mae_r8` | 06 | 01 代跑 | `im04`，`b561d96`，联合 QKV，FP32 | [#24](https://github.com/Truman-min-show/ssl-representation-lab/pull/24)，与同包 raw、LP 和 R16 对照 |
 | `im_mae_r16` | 06 | 01 代跑 | `im04`，`b561d96`，联合 QKV，FP32 | [#24](https://github.com/Truman-min-show/ssl-representation-lab/pull/24)，与同包 raw、LP 和 R8 对照 |
-| `cf_simclr_raw` | 07 | 01 执行阶段复核 | 修订 `cf`，FP32 冻结推理 | [#23](https://github.com/Truman-min-show/ssl-representation-lab/pull/23)，可与同次 MAE raw 比较 |
-| `cf_simclr_lp` | 07 | 待确认 | 实际划分与配置待核 | 待 #13 登记及结果 PR |
-| `cf_simclr_r8` | 07 | 待确认 | 实际划分与配置待核 | 待 #13 登记及结果 PR |
-| `cf_simclr_r16` | 07 | 待确认 | 实际划分与配置待核 | 待 #13 登记及结果 PR |
+| `cf_simclr_raw` | 07 | 01 复核并执行包内提取 | 修订 `cf`，FP32 冻结推理 | [#23](https://github.com/Truman-min-show/ssl-representation-lab/pull/23)，可与同次 MAE raw 比较 |
+| `cf_simclr_lp` | 07 | 01 | 修订 `cf`，`770b6f3`，FP32，仅分类头 | [末轮复核](../audit/cf-lp.json)，与本包 raw 对照 |
+| `cf_simclr_r8` | 07 | 01 | 修订 `cf`，`770b6f3`，FP32，联合 QKV 秩 8 | 已启动，等待末轮核验 |
+| `cf_simclr_r16` | 07 | 01 | 修订 `cf`，`770b6f3`，FP32，联合 QKV 秩 16 | 01 负责，待启动 |
 | `im_random` | 10 | 10 | `im04`，`b561d96`，FP32，全参监督训练 | [#13 登记运行中](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8176113993)，待分类与几何证据 |
 | `cf_random` | 10 | 10 | 修订 `cf`，`b561d96`，FP32，全参监督训练 | [#13 登记在同一流程排队](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8176113993)，待分类与几何证据 |
 
 `im04` 统一索引摘要以 `988fc2da` 开头，修订 `cf` 摘要以 `f4546208` 开头。04 独立实验使用原 CSV 划分，事后重建的统一索引用于验证样本一致性。03 的统一配置已入库，既有独立结果以实际执行版本为准。[版本锁](../lock.json) · [04 数据记录](../contributions/04/summary.json) · [03 交接记录](../status/03.md)
 
-CIFAR-100 两个 raw 的 01 复核提供 H1 证据，02、07 保留训练与交付主责。ImageNet-mini 的 H1 使用 01 按同一输入复核的两个 raw，04 和 06 的 H2–H4 分别按实际配置在包内判定。两个随机基线用于收敛、分类与训练后特征几何参照。[CIFAR-100 阶段复核](../audit/cf-stage.md) · [ImageNet-mini 阶段复核](../audit/im04-stage.md) · [06 包内复核](../contributions/06/README.md)
+CIFAR-100 两个 raw 的 01 复核提供 H1 证据，01 负责两包计算与证据，02、07 可补充各自的分析。ImageNet-mini 的 H1 使用 01 按同一输入复核的两个 raw，04 和 06 的 H2–H4 分别按实际配置在包内判定。两个随机基线用于收敛、分类与训练后特征几何参照。[CIFAR-100 阶段复核](../audit/cf-stage.md) · [ImageNet-mini 阶段复核](../audit/im04-stage.md) · [06 包内复核](../contributions/06/README.md)
