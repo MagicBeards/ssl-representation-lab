@@ -6,7 +6,7 @@
 
 **项目协作统一在 GitHub。** [Issues](https://github.com/Truman-min-show/ssl-representation-lab/issues) 记录分工确认、调整、问题与决定，[Pull Requests](https://github.com/Truman-min-show/ssl-representation-lab/pulls) 提交所有文件并跟进修改。微信群只发入口和提醒，不收作业、进度或截图。先读 [提交步骤](docs/github.md)，再点下方编号。
 
-**[先查 #13 协调表与最新回复](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8174194735)**。01 也会帮忙做实验。开跑、接手、暂停、完成均按[运行编号交接](docs/github.md#实验协调)。每 90 分钟由维护者本机自动查看 PR、分支和 Issue，合格 PR 直接合并。协调以最新回复为准，不必等巡检。
+**[先查 #13 协调表与最新回复](https://github.com/Truman-min-show/ssl-representation-lab/issues/13#issuecomment-8174194735)**。01 也会帮忙做实验。开跑、接手、暂停、完成均按[运行编号交接](docs/github.md#实验协调)。维护者本机在线时，每 30 分钟检查 PR、分支、Issue 和已接手的实验，合格 PR 直接合并。协调以最新回复为准，不必等巡检。
 
 ## 先找编号，再看第一步
 
