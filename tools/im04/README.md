@@ -1,12 +1,12 @@
 # 一键复现 04 的 ImageNet-mini 子集
 
-给 03、06、08、10 和希望复核的组员。目标是得到和 04 预实验逐字节一致的 10 万张图片、划分索引和来源说明。运行只用 CPU，无需租卡。此工具独立于小组正式训练入口，是否采用这份划分见 [#13](https://github.com/Truman-min-show/ssl-representation-lab/issues/13)。
+给 03、06、08、10 和希望复核的组员。目标是得到和 04 预实验逐字节一致的 10 万张图片、划分索引和来源说明。运行只用 CPU，无需租卡。01 已复现原始归档，统一入口直接读取这份划分。开始实验前先看 [#13](https://github.com/Truman-min-show/ssl-representation-lab/issues/13)。
 
 ## 怎么跑
 
 先确认你有权访问和使用[指定版本的源数据](https://huggingface.co/datasets/mlnomad/imagenet-1k-224/tree/d9e99f3b3b356abef801094154a0595729ac0818)。准备 64 位 Python 3.11（含 venv 和 pip）、约 6 GB 可用磁盘和可访问 PyPI、Hugging Face 的网络。首次要下载约 2.92 GB 源分片及依赖，抽样后图片包约 1.33 GB。
 
-[下载 PR #17 分支代码 ZIP](https://github.com/tsqiankun/ssl-representation-lab/archive/refs/heads/task/04-im-proposal.zip)，解压整个仓库。若已合并，可直接使用包含本目录的主分支。ZIP 里只有项目文件，图片由脚本从源站获取。
+使用小组仓库已审核的 main，记录当前提交号。脚本从源站获取分片，组内不分发图片。
 
 **Windows**　双击解压后的 `tools/im04/reproduce.cmd`。如果电脑有多个 Python 版本，也可在仓库根目录打开 PowerShell 执行以下命令。
 
@@ -27,6 +27,10 @@ python3.11 tools/im04/reproduce.py
 ```text
 PASS 1000 classes | train 80000 | val 10000 | test 10000
 ```
+
+## 交给统一工程
+
+在仓库根目录使用主工程环境执行 `python assets.py im private/im04/imagenet-mini`。它直接读取归档，保留原划分。与[实测索引摘要](../../docs/sources.md)核对。在 #13 报告运行 ID、版本、数量和摘要即可，不上传索引。
 
 ## 文件在哪里
 
