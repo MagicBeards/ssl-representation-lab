@@ -61,7 +61,9 @@ flowchart TD
 
 **先看[运行说明](docs/run.md)。** 04、06、10 优先用 [04 千类子集](tools/im04/README.md)，不要重新划分。SimCLR 采用 Meta 发布的纯 SimCLR ViT-B/16。已有结果在 PR 里注明数据版本、实际配置、指标和证据。
 
-用 `python train.py list` 看任务，`preflight` 做输入预检。单包独立实验用 `trial`，统一锁发布后用 `run` 生成自动汇总包。先核对[组内进度](https://github.com/Truman-min-show/ssl-representation-lab/issues/13)，避免重复训练。
+用 `python train.py list` 查包和运行 ID，`python train.py verify-lock` 离线核对源码与[版本锁](lock.json)。真实输入用 `preflight` 检查。运行前看 [#13 最新交接](https://github.com/Truman-min-show/ssl-representation-lab/issues/13)，确认整包均由自己执行。小组 main 已发布同一把锁时可用 `run` 生成统一汇总包。
+
+已有 `trial` 继续用原提交、原目录和原命令，按[独立成果](docs/submit.md#独立成果)交付。无需重跑或补套版本锁。两份数据、两套权重与 04 结果的复核见 [03 交接记录](status/03.md)。
 
 ## 本地命令
 
